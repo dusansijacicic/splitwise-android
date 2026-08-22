@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_RELEASE_SECRETS: ${{ secrets.KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +24,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
 
       - name: Build debug APK (for quick sideload testing)
         run: gradle assembleDebug
@@ -33,13 +37,13 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
 
       - name: Decode release keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_RELEASE_SECRETS == 'true' }}
         run: |
           mkdir -p keystore
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > keystore/splitwiser-release.keystore
 
       - name: Build release AAB (signed, for Play Store)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_RELEASE_SECRETS == 'true' }}
         run: |
           gradle bundleRelease \
             -PRELEASE_STORE_FILE="$(pwd)/keystore/splitwiser-release.keystore" \
@@ -48,7 +52,7 @@ jobs:
             -PRELEASE_KEY_PASSWORD="${{ secrets.KEYSTORE_PASSWORD }}"
 
       - name: Upload release AAB
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_RELEASE_SECRETS == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: splitwiser-release-aab
